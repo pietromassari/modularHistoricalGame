@@ -1,4 +1,6 @@
-package com.rudurik.mhg.model.world;
+package com.rudurik.mhg.model.world.interfaces;
+
+import com.rudurik.mhg.model.world.Point;
 
 public interface TerrainFeature {
     public String getType();
@@ -6,5 +8,5 @@ public interface TerrainFeature {
     public Point getCoordinates();
     public double getArea();
     public double getMovementCost();
-    public double contains(Point p);
+    public boolean contains(Point p);
 }

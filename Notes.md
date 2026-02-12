@@ -1,88 +1,314 @@
-# Overview
-In our **MVC / modular architecture**, we separate **human settlements / political entities** from **natural terrain features**.  
-This design allows clear, scalable expansion for tactical battles, AI, GUI rendering, and mod support.
+Here is your updated architecture note, reflecting what we have actually implemented:
 
----
+✅ HumanSettlement (abstract)
 
-# Political Entities
-## Interface: `PoliticalEntity`
-All settlements, states, regions, and points of interest share common properties:
+✅ City, Town, Village
 
-```java
-public interface PoliticalEntity {
-    String getName();
-    Point getCoordinates();
-    double getArea();
-    double getPopolation();           // Population of the entity
-    PoliticalEntity getParent();      // Parent entity (e.g., City → State)
-    double getInfluenceRadius();      // Optional influence area
+✅ Faction (abstract + concrete examples)
+
+✅ Control relationship entity
+
+✅ Separation of political power from territory
+
+✅ Relationship-based control (not simple ownership)
+
+You can use this as your updated project tracking document.
+
+Overview
+
+In our MVC / modular architecture, we separate:
+
+Human settlements (geographic population centers)
+
+Political power groups (Factions)
+
+Control relationships (who controls what, and by how much)
+
+Natural terrain features
+
+This separation ensures:
+
+Clean domain modeling
+
+Scalable AI systems
+
+Support for partial control and civil conflict
+
+Stateless factions (rebels, mercenaries, noble houses)
+
+Dynamic conquest systems
+
+Future diplomacy and influence mechanics
+
+The system is designed to support deep strategy similar to Mount & Blade, Total War, and grand strategy games.
+
+Political Domain
+
+The political system is now divided into three independent components:
+
+HumanSettlement → geographic + demographic entity
+
+Faction → political power entity
+
+Control → relationship between them
+
+Human Settlements
+Abstract Class: HumanSettlement
+
+Represents any inhabited location with population and coordinates.
+
+public abstract class HumanSettlement {
+
+    protected String name;
+    protected Point coordinates;
+    protected double area;
+    protected double population;
+
+    protected Set<Control> controls;
 }
-```
+
+Responsibilities
+
+Holds demographic and geographic data
+
+Maintains a set of Control relationships
+
+Determines dominant faction via control percentage
+
 Implementations
-Village, Town, City
-Have coordinates (Point), population, and area
-Can belong to a parent (State or Region)
-Represent small- to mid-level human settlements
 
-State / Region
-Aggregates multiple settlements
-Maintains total population and combined area
-Serves as a political or administrative entity
+City
 
-Notes
-Using PoliticalEntity allows polymorphic queries across all settlements and states.
+Town
 
-Hierarchy (via getParent()) supports influence areas, governance, and strategic calculations.
+Village
+
+These are concrete types of settlements and may later differ in:
+
+Recruitment capacity
+
+Economy
+
+Influence radius
+
+Defensive strength
+
+Factions
+Abstract Class: Faction
+
+Represents a political power group.
+
+A faction:
+
+May control settlements
+
+May be stateless
+
+May be military-only
+
+May represent internal political groups
+
+public abstract class Faction {
+
+    protected String name;
+    protected Set<Control> controls;
+}
+
+Key Features
+
+Stores Control relationships (not raw percentages)
+
+Can query which settlements it influences
+
+Can exist without territory
+
+Implementations (Current Examples)
+
+KingdomFaction
+
+MercenaryFaction
+
+NobleHouseFaction
+
+This allows:
+
+Territorial kingdoms
+
+Rebel groups
+
+Mercenary bands
+
+Internal political factions
+
+Civil war scenarios
+
+Control (Relationship Entity)
+Class: Control
+
+Represents the relationship between a Faction and a HumanSettlement.
+
+public class Control {
+
+    private final Faction faction;
+    private final HumanSettlement settlement;
+    private double percentage; // 0–100
+}
+
+Why Control is a Separate Entity
+
+Control is not a property of:
+
+The settlement alone
+
+The faction alone
+
+It is a relationship between them.
+
+This allows:
+
+Partial control (70% / 30%)
+
+Multi-faction presence
+
+Civil unrest modeling
+
+Occupation vs legitimacy systems
+
+Future expansion (military vs political control)
+
+Relationship Model
+Faction  ←→  Control  ←→  HumanSettlement
+
+
+Both sides store references to Control, but the percentage exists only once inside the Control object.
+
+This avoids duplicated data and synchronization bugs.
+
+States (Administrative Layer)
+
+States now act as:
+
+Geographic groupings of settlements
+
+Administrative units
+
+Aggregators of population and area
+
+States do not directly own territory.
+
+Control exists at the HumanSettlement level.
+
+State-level dominance can be derived from settlement control.
+
+This allows:
+
+Partial rebellion inside a state
+
+Mixed control
+
+Internal political fragmentation
 
 Terrain Features
 Interface: TerrainFeature
-Natural geographic features are kept separate from political entities:
+
+Natural geographic features are separate from political entities.
 
 public interface TerrainFeature {
-    String getType();                 // e.g., "Mountain", "Hill", "Sea", "River"
-    String getName();                 // Optional name
-    Point getCoordinates();           // Single coordinate or central point
-    double getArea();                 // Optional for spread of feature
-    double getMovementCost();         // Affects movement and combat
-    double contains(Point p);         // Check if point lies within feature
+    String getType();
+    String getName();
+    Point getCoordinates();
+    double getArea();
+    double getMovementCost();
+    boolean contains(Point p);
 }
-Implementations
-Mountains, Hills, Rivers, Seas, Oceans, Forests
 
-Features impact movement, combat, and strategy but have no population or governance
+Implementations (Planned)
 
-Can be extended easily for new terrain types
+Mountain
 
-Notes
-Separating terrain features from political entities ensures modular and flexible world modeling.
+Hill
 
-Future features like modifiers, bonuses, or environmental effects can attach to TerrainFeature without affecting settlements.
+River
+
+Forest
+
+Sea
+
+Ocean
+
+Terrain:
+
+Affects movement
+
+Affects combat
+
+Has no population
+
+Has no governance
+
+This separation keeps geography independent from politics.
 
 World Map
-The WorldMap acts as the main container for all entities:
+Class: WorldMap
+
+Acts as the main container of the simulation.
 
 class WorldMap {
-    List<PoliticalEntity> politicalEntities; // Villages, Towns, Cities, States, Regions
-    List<TerrainFeature> terrainFeatures;    // Mountains, Hills, Rivers, Seas
 
-    // Queries
-    List<PoliticalEntity> getEntitiesInArea(double x1, double y1, double x2, double y2);
-    List<TerrainFeature> getTerrainFeaturesInArea(double x1, double y1, double x2, double y2);
-    TerrainFeature getTerrainAt(double x, double y);
+    List<HumanSettlement> settlements;
+    List<Faction> factions;
+    List<Control> controls;
+    List<TerrainFeature> terrainFeatures;
+
+    // Spatial queries
+    List<HumanSettlement> getSettlementsInArea(...);
+    List<TerrainFeature> getTerrainFeaturesInArea(...);
 }
-Notes
-Hierarchy: States contain settlements, Regions may contain multiple States
 
-Queries are polymorphic and can operate on any PoliticalEntity or TerrainFeature
+Responsibilities
 
-This foundation allows us to incrementally add tactical layers, AI, and rendering
+Stores all domain objects
 
-Next Steps
-Add abstract base classes for PoliticalEntity and TerrainFeature
+Provides spatial queries
 
-Implement concrete examples: City, Town, State, Mountain, River, Sea
+Serves as foundation for AI and simulation logic
 
-Connect WorldMap to loader / JSON data
+Maintains single source of truth for the world
 
-Start ASCII map visualization for console MVP
+Architectural Principles Achieved
 
+✔ Separation of territory and power
+✔ Stateless factions supported
+✔ Partial control supported
+✔ No duplicated relationship data
+✔ Extensible control mechanics
+✔ Compatible with AI and tactical systems
+✔ Clean domain modeling
+
+What We Have Completed
+
+✅ Abstract Faction
+✅ Concrete faction examples
+✅ Abstract HumanSettlement
+✅ City, Town, Village
+✅ Control relationship entity
+✅ Relationship-based control system
+✅ Clear package structure
+
+Next Logical Steps
+
+Integrate this into WorldMap
+
+Add helper methods for:
+
+Transfer control
+
+Normalize percentages
+
+Query dominant faction per state
+
+Implement TerrainFeature concrete classes
+
+Connect to JSON loader
+
+Begin ASCII visualization
